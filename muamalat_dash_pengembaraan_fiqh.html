@@ -1,0 +1,2023 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Muamalat Dash: Pengembaraan Fiqh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: white;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Animasi Butang & Kad */
+        .btn-game {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+        }
+        .btn-game:active {
+            transform: scale(0.95) translateY(2px);
+        }
+        .char-card.selected {
+            border-color: #facc15;
+            background: linear-gradient(145deg, rgba(250, 204, 21, 0.2), rgba(124, 58, 237, 0.35));
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+            transform: translateY(-4px);
+        }
+        .diff-btn.selected {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            border-color: #fde047;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.6); transform: scale(1); }
+            50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.85); transform: scale(1.04); }
+        }
+        .quiz-orb-btn {
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-8px, 4px); }
+            40% { transform: translate(8px, -4px); }
+            60% { transform: translate(-6px, -4px); }
+            80% { transform: translate(6px, 4px); }
+        }
+        .screen-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+        /* Scrollbar halus untuk modal */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.6); border-radius: 10px; }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center relative bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950">
+
+    <!-- ================= KANVAS PERMAINAN 3D PERSPEKTIF ================= -->
+    <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+    <!-- ================= HUD SEMASA BERMAIN ================= -->
+    <div id="hud" class="hidden absolute inset-0 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- Baris Atas HUD -->
+        <div class="flex items-start justify-between gap-2 w-full max-w-5xl mx-auto">
+            <!-- Kiri: Info Pemain & Nyawa -->
+            <div class="bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 shadow-xl pointer-events-auto">
+                <div id="hudAvatar" class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center bg-gradient-to-br from-purple-600 to-indigo-600 border border-amber-300/60 shadow-inner"></div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="hudPlayerName" class="font-game font-bold text-sm sm:text-base text-amber-300 tracking-wide">Pemain</span>
+                        <span id="hudDiffBadge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-purple-600/80 text-white">CAMPUR</span>
+                    </div>
+                    <div id="hudHearts" class="flex items-center gap-1 mt-0.5 text-lg sm:text-xl">
+                        <span>❤️</span><span>❤️</span><span>❤️</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tengah: Skor & Progress Kuiz -->
+            <div class="flex flex-col items-center gap-1.5">
+                <div class="bg-slate-900/80 backdrop-blur-md border border-amber-400/40 rounded-2xl px-4 py-1.5 sm:px-6 sm:py-2 shadow-xl flex items-center gap-4">
+                    <div class="text-center">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Skor</div>
+                        <div id="hudScore" class="font-game text-xl sm:text-2xl font-bold text-white leading-none">0</div>
+                    </div>
+                    <div class="h-7 w-px bg-white/15"></div>
+                    <div class="text-center">
+                        <div class="text-[10px] uppercase tracking-wider text-amber-300/80 font-bold">Syiling</div>
+                        <div id="hudCoins" class="font-game text-xl sm:text-2xl font-bold text-amber-400 leading-none">0</div>
+                    </div>
+                    <div class="h-7 w-px bg-white/15 hidden sm:block"></div>
+                    <div class="text-center hidden sm:block">
+                        <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Soalan</div>
+                        <div id="hudQuizCount" class="font-game text-xl sm:text-2xl font-bold text-sky-400 leading-none">0/20</div>
+                    </div>
+                </div>
+                <!-- Bar Kemajuan Kuiz -->
+                <div class="w-44 sm:w-64 h-2 bg-slate-800/90 rounded-full overflow-hidden border border-white/10">
+                    <div id="hudQuizBar" class="h-full bg-gradient-to-r from-sky-400 via-amber-300 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- Kanan: Butang Kuiz & Audio -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btnOpenQuiz" onclick="triggerQuiz()" class="quiz-orb-btn btn-game bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 border-2 border-sky-200 text-white font-game font-bold px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm">
+                    <span class="text-base">💡</span>
+                    <span>KUIZ <span class="hidden sm:inline">(Q)</span></span>
+                </button>
+                <button id="btnMute" onclick="toggleMute()" class="btn-game bg-slate-900/80 hover:bg-slate-800 border border-white/20 text-white p-2.5 rounded-xl shadow-lg text-lg" title="Bisu / Buka Bunyi">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Baris Bawah HUD: Kawalan Sentuh (Mobile Friendly) -->
+        <div class="flex items-end justify-between w-full max-w-2xl mx-auto pb-2 sm:pb-4 pointer-events-auto">
+            <div class="flex gap-2 sm:gap-3">
+                <button ontouchstart="handleAction('left', event)" onmousedown="handleAction('left', event)" class="btn-game w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/70 backdrop-blur border-2 border-white/25 flex items-center justify-center text-2xl active:bg-purple-600/80 shadow-lg">⬅️</button>
+                <button ontouchstart="handleAction('right', event)" onmousedown="handleAction('right', event)" class="btn-game w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/70 backdrop-blur border-2 border-white/25 flex items-center justify-center text-2xl active:bg-purple-600/80 shadow-lg">➡️</button>
+            </div>
+            <div class="text-[11px] text-white/60 bg-slate-900/50 px-3 py-1 rounded-full hidden md:block border border-white/10">
+                Kekunci Anak Panah: <b>← →</b> Lorong | <b>↑</b> Lompat | <b>↓</b> Guling | <b>Q</b> Kuiz
+            </div>
+            <div class="flex gap-2 sm:gap-3">
+                <button ontouchstart="handleAction('duck', event)" onmousedown="handleAction('duck', event)" class="btn-game w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/70 backdrop-blur border-2 border-amber-400/40 flex items-center justify-center text-2xl active:bg-amber-600/80 shadow-lg">⬇️</button>
+                <button ontouchstart="handleAction('jump', event)" onmousedown="handleAction('jump', event)" class="btn-game w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500/80 to-teal-600/80 backdrop-blur border-2 border-emerald-300/60 flex items-center justify-center text-2xl active:bg-emerald-500 shadow-lg">⬆️</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= SKRIN UTAMA (MENU) ================= -->
+    <div id="menuScreen" class="absolute inset-0 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md z-20 overflow-y-auto">
+        <div class="w-full max-w-3xl bg-gradient-to-b from-slate-900/95 via-indigo-950/95 to-slate-900/95 border-2 border-purple-500/40 rounded-3xl shadow-2xl p-5 sm:p-8 my-auto relative overflow-hidden">
+            <!-- Hiasan Bercahaya -->
+            <div class="absolute -top-20 -right-20 w-56 h-56 bg-purple-600/25 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-20 -left-20 w-56 h-56 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Tajuk Utama -->
+            <div class="text-center mb-5 relative z-10">
+                <div class="inline-flex items-center gap-2 bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                    ✨ FIQH MUAMALAT • 20 SOALAN INTERAKTIF
+                </div>
+                <h1 class="font-game text-3xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-sky-300 drop-shadow-md">
+                    MUAMALAT DASH
+                </h1>
+                <p class="text-purple-200/80 text-xs sm:text-sm font-semibold mt-1">
+                    Pengembaraan Fiqh: Pengakuan &amp; Pesaksian • Al-Ju'alah • Ijarah
+                </p>
+            </div>
+
+            <!-- Paparan Skor Tertinggi -->
+            <div class="bg-slate-800/70 border border-amber-400/30 rounded-2xl px-4 py-2.5 mb-5 flex items-center justify-between text-xs sm:text-sm relative z-10">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🏆</span>
+                    <span class="text-slate-300 font-semibold">Skor Tertinggi:</span>
+                </div>
+                <div id="highScoreDisplay" class="font-game font-bold text-amber-300 text-sm sm:text-base">Belum ada rekod</div>
+            </div>
+
+            <!-- Input Nama Pemain -->
+            <div class="mb-5 relative z-10">
+                <label for="playerNameInput" class="block text-xs font-bold uppercase tracking-wider text-purple-200 mb-1.5">
+                    1. Nama Pemain Anda
+                </label>
+                <input id="playerNameInput" type="text" maxlength="18" placeholder="Contoh: Aiman Hakim" value="Wira Muamalat"
+                    class="w-full bg-slate-950/70 border-2 border-purple-500/40 focus:border-amber-400 rounded-xl px-4 py-2.5 text-white font-semibold outline-none transition placeholder:text-slate-500">
+            </div>
+
+            <!-- Pilihan Watak -->
+            <div class="mb-5 relative z-10">
+                <label class="block text-xs font-bold uppercase tracking-wider text-purple-200 mb-2">
+                    2. Pilih Watak Pengembaraan
+                </label>
+                <div id="characterGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                    <!-- Dijana oleh JS -->
+                </div>
+            </div>
+
+            <!-- Pilihan Tahap Kesukaran -->
+            <div class="mb-6 relative z-10">
+                <label class="block text-xs font-bold uppercase tracking-wider text-purple-200 mb-2">
+                    3. Tahap Kesukaran Soalan &amp; Larian
+                </label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button onclick="selectDifficulty('mudah', this)" class="diff-btn btn-game py-2 px-2 rounded-xl border-2 border-white/15 bg-slate-800/80 text-xs sm:text-sm font-bold text-slate-200">
+                        🟢 Mudah<br><span class="text-[10px] font-normal text-slate-400">Perlahan</span>
+                    </button>
+                    <button onclick="selectDifficulty('sederhana', this)" class="diff-btn btn-game py-2 px-2 rounded-xl border-2 border-white/15 bg-slate-800/80 text-xs sm:text-sm font-bold text-slate-200">
+                        🟡 Sederhana<br><span class="text-[10px] font-normal text-slate-400">Sederhana</span>
+                    </button>
+                    <button onclick="selectDifficulty('susah', this)" class="diff-btn btn-game py-2 px-2 rounded-xl border-2 border-white/15 bg-slate-800/80 text-xs sm:text-sm font-bold text-slate-200">
+                        🔴 Susah<br><span class="text-[10px] font-normal text-slate-400">Pantas!</span>
+                    </button>
+                    <button onclick="selectDifficulty('campur', this)" class="diff-btn selected btn-game py-2 px-2 rounded-xl border-2 border-white/15 bg-slate-800/80 text-xs sm:text-sm font-bold text-slate-200">
+                        ⚡ Semua Campur<br><span class="text-[10px] font-normal text-white/80">20 Soalan</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Butang Mula -->
+            <div class="relative z-10 flex flex-col sm:flex-row gap-3">
+                <button onclick="startGame()" class="btn-game flex-1 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 font-game font-bold text-lg sm:text-xl shadow-xl shadow-amber-500/25 border-2 border-yellow-200 flex items-center justify-center gap-2">
+                    🚀 MULA PERMAINAN
+                </button>
+            </div>
+            <p class="text-center text-[11px] text-slate-400 mt-3">
+                Tip: Kutip <b>Bebola Kuiz Biru/Emas</b> di lorong atau tekan <b>Q</b> bila-bila masa untuk menjawab soalan!
+            </p>
+        </div>
+    </div>
+
+    <!-- ================= MODAL SOALAN KUIZ ================= -->
+    <div id="quizModal" class="hidden absolute inset-0 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md z-30">
+        <div class="w-full max-w-2xl bg-gradient-to-b from-slate-900 to-indigo-950 border-2 border-sky-400/50 rounded-3xl shadow-2xl p-5 sm:p-7 relative">
+            <!-- Header Modal -->
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <span id="qLevelBadge" class="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">MUDAH</span>
+                    <span id="qTopicBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/40">Pengakuan</span>
+                </div>
+                <div class="font-game font-bold text-sky-300 text-sm sm:text-base">
+                    Soalan <span id="qProgress">1</span> / <span id="qTotal">20</span>
+                </div>
+            </div>
+
+            <!-- Teks Soalan -->
+            <h2 id="qText" class="font-game text-lg sm:text-2xl font-semibold text-white leading-snug mb-5">
+                Soalan akan dipaparkan di sini...
+            </h2>
+
+            <!-- Pilihan Jawapan -->
+            <div id="qOptions" class="grid grid-cols-1 gap-2.5 sm:gap-3 mb-4">
+                <!-- Dijana oleh JS -->
+            </div>
+
+            <!-- Kotak Maklum Balas -->
+            <div id="qFeedback" class="hidden rounded-2xl p-4 mb-4 border text-sm">
+                <div id="qFeedbackTitle" class="font-game font-bold text-base sm:text-lg mb-1"></div>
+                <div id="qFeedbackText" class="text-slate-200 leading-relaxed"></div>
+            </div>
+
+            <!-- Butang Teruskan -->
+            <button id="btnNextQuestion" onclick="closeQuizAndResume()" class="hidden btn-game w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-game font-bold text-base sm:text-lg shadow-lg border border-sky-300/60">
+                TERUSKAN LARIAN ➡️
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= SKRIN KEPUTUSAN AKHIR ================= -->
+    <div id="resultScreen" class="hidden absolute inset-0 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-lg z-40 overflow-y-auto">
+        <div class="w-full max-w-lg bg-gradient-to-b from-slate-900 via-purple-950 to-slate-900 border-2 border-amber-400/60 rounded-3xl shadow-2xl p-6 sm:p-8 text-center my-auto">
+            <div id="resEmoji" class="text-6xl mb-2">🏆</div>
+            <h2 id="resTitle" class="font-game text-3xl sm:text-4xl font-bold text-amber-300 mb-1">Tamat Permainan!</h2>
+            <p id="resRank" class="inline-block bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold text-sm px-4 py-1 rounded-full mb-5">
+                Pakar Muamalat!
+            </p>
+
+            <!-- Ringkasan Pemain -->
+            <div class="bg-slate-900/70 border border-white/10 rounded-2xl p-4 mb-5 grid grid-cols-2 gap-3 text-left text-sm">
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Pemain</div>
+                    <div id="resName" class="font-bold text-white truncate">-</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Watak</div>
+                    <div id="resChar" class="font-bold text-purple-300 truncate">-</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Tahap</div>
+                    <div id="resDiff" class="font-bold text-sky-300 uppercase">-</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 uppercase font-bold">Syiling Emas</div>
+                    <div id="resCoins" class="font-bold text-amber-400">0</div>
+                </div>
+            </div>
+
+            <!-- Statistik Skor -->
+            <div class="grid grid-cols-3 gap-2.5 mb-6">
+                <div class="bg-indigo-900/60 border border-indigo-400/30 rounded-2xl p-3">
+                    <div class="text-[10px] uppercase font-bold text-indigo-200">Skor Akhir</div>
+                    <div id="resScore" class="font-game text-2xl font-bold text-white mt-0.5">0</div>
+                </div>
+                <div class="bg-emerald-900/50 border border-emerald-400/30 rounded-2xl p-3">
+                    <div class="text-[10px] uppercase font-bold text-emerald-200">Betul</div>
+                    <div id="resCorrect" class="font-game text-2xl font-bold text-emerald-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-rose-900/50 border border-rose-400/30 rounded-2xl p-3">
+                    <div class="text-[10px] uppercase font-bold text-rose-200">Salah</div>
+                    <div id="resWrong" class="font-game text-2xl font-bold text-rose-400 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- Butang Aksi -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="startGame()" class="btn-game flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-game font-bold text-base shadow-lg">
+                    🔄 MAIN SEMULA
+                </button>
+                <button onclick="backToMenu()" class="btn-game flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/20 text-white font-game font-bold text-base">
+                    🏠 MENU UTAMA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. DATA WATAK & SVG AVATAR
+        ===================================================================== */
+        const CHARACTERS = [
+            {
+                id: 'aiman',
+                name: 'Aiman',
+                role: 'Pelajar Tekun',
+                color: '#38bdf8',
+                robe: '#0284c7',
+                hat: '#f8fafc',
+                accent: '#fde047',
+                svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#0ea5e9" fill-opacity="0.25"/><rect x="18" y="38" width="28" height="22" rx="10" fill="#0284c7"/><circle cx="32" cy="26" r="13" fill="#fdba74"/><path d="M19 23c0-7 26-7 26 0v-3c0-6-26-6-26 0v3z" fill="#f8fafc"/><circle cx="27" cy="26" r="2" fill="#0f172a"/><circle cx="37" cy="26" r="2" fill="#0f172a"/><path d="M27 32q5 4 10 0" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'aisyah',
+                name: 'Aisyah',
+                role: 'Saksi Adil',
+                color: '#f472b6',
+                robe: '#be185d',
+                hat: '#fbcfe8',
+                accent: '#fde047',
+                svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#ec4899" fill-opacity="0.25"/><path d="M14 58c0-18 8-42 18-42s18 24 18 42H14z" fill="#fbcfe8"/><rect x="19" y="40" width="26" height="20" rx="8" fill="#be185d"/><circle cx="32" cy="27" r="11" fill="#fed7aa"/><circle cx="28" cy="27" r="2" fill="#0f172a"/><circle cx="36" cy="27" r="2" fill="#0f172a"/><path d="M28 32q4 3 8 0" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'zaid',
+                name: 'Zaid',
+                role: 'Usahawan Ju\'alah',
+                color: '#fbbf24',
+                robe: '#b45309',
+                hat: '#78350f',
+                accent: '#38bdf8',
+                svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#f59e0b" fill-opacity="0.25"/><rect x="17" y="38" width="30" height="22" rx="10" fill="#b45309"/><circle cx="32" cy="26" r="13" fill="#fdba74"/><path d="M19 22c0-8 26-8 26 0H19z" fill="#78350f"/><path d="M21 31c2 6 20 6 22 0 0 5-5 9-11 9s-11-4-11-9z" fill="#451a03"/><circle cx="27" cy="26" r="2" fill="#0f172a"/><circle cx="37" cy="26" r="2" fill="#0f172a"/><path d="M28 32q4 3 8 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'hana',
+                name: 'Hana',
+                role: 'Pakar Ijarah',
+                color: '#34d399',
+                robe: '#047857',
+                hat: '#a7f3d0',
+                accent: '#fbbf24',
+                svg: `<svg viewBox="0 0 64 64" class="w-12 h-12"><circle cx="32" cy="32" r="30" fill="#10b981" fill-opacity="0.25"/><path d="M14 58c0-18 8-42 18-42s18 24 18 42H14z" fill="#a7f3d0"/><rect x="19" y="40" width="26" height="20" rx="8" fill="#047857"/><circle cx="32" cy="27" r="11" fill="#fed7aa"/><circle cx="28" cy="27" r="2" fill="#0f172a"/><circle cx="36" cy="27" r="2" fill="#0f172a"/><path d="M28 32q4 3 8 0" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`
+            }
+        ];
+
+        /* =====================================================================
+           2. BANK 20 SOALAN KUIZ FIQH MUAMALAT (TEPAT MENGIKUT SUMBER)
+        ===================================================================== */
+        const ALL_QUESTIONS = [
+            // --- TAHAP MUDAH (7 Soalan) ---
+            {
+                level: 'mudah', topic: 'Pengakuan', points: 100,
+                q: 'Apakah maksud Pengakuan?',
+                options: [
+                    'Pengakuan seseorang bahawa dirinya mempunyai hutang atau tanggungan terhadap orang lain.',
+                    'Janji memberi ganjaran kepada seseorang yang berjaya melakukan kerja.',
+                    'Akad sewaan untuk mendapatkan manfaat sesuatu barang dengan bayaran.',
+                    'Memberi keterangan sebagai saksi terhadap sesuatu perkara.'
+                ],
+                correct: 0,
+                explain: 'Pengakuan bermaksud pengakuan seseorang bahawa dirinya mempunyai hutang atau tanggungan terhadap orang lain.'
+            },
+            {
+                level: 'mudah', topic: 'Pesaksian', points: 100,
+                q: 'Apakah maksud Pesaksian?',
+                options: [
+                    'Mengakui hutang sendiri secara sukarela.',
+                    'Memberikan keterangan atau menjadi saksi terhadap sesuatu perkara.',
+                    'Membayar upah terhadap manfaat yang diterima.',
+                    'Menawarkan ganjaran kepada sesiapa yang memulangkan barang hilang.'
+                ],
+                correct: 1,
+                explain: 'Pesaksian bermaksud memberikan keterangan atau menjadi saksi terhadap sesuatu perkara.'
+            },
+            {
+                level: 'mudah', topic: 'Al-Ju\'alah', points: 100,
+                q: 'Apakah hukum Al-Ju\'alah dalam Islam?',
+                options: ['Wajib', 'Makruh', 'Harus dalam Islam.', 'Haram'],
+                correct: 2,
+                explain: 'Hukum Al-Ju\'alah adalah Harus dalam Islam berdasarkan dalil Surah Yusuf ayat 72.'
+            },
+            {
+                level: 'mudah', topic: 'Ijarah', points: 100,
+                q: 'Apakah maksud Ijarah dari segi bahasa?',
+                options: ['Hutang', 'Upah, ganjaran atau bayaran.', 'Keterangan', 'Janji'],
+                correct: 1,
+                explain: 'Dari segi bahasa, Ijarah bermaksud upah, ganjaran atau bayaran.'
+            },
+            {
+                level: 'mudah', topic: 'Ijarah', points: 100,
+                q: 'Apakah hukum Ijarah dalam Islam?',
+                options: ['Haram', 'Sunat muakkad', 'Makruh', 'Harus.'],
+                correct: 3,
+                explain: 'Hukum Ijarah adalah Harus. Islam membenarkan urusan sewaan atau upah-mengupah yang adil dan amanah.'
+            },
+            {
+                level: 'mudah', topic: 'Pengakuan', points: 100,
+                q: 'Dalam rukun Pengakuan, siapakah \'Muqir\'?',
+                options: [
+                    'Pemberi pengakuan (individu yang mengaku berhutang).',
+                    'Pihak yang menerima pengakuan.',
+                    'Hutang atau tanggungan yang diakui.',
+                    'Lafaz pengakuan.'
+                ],
+                correct: 0,
+                explain: 'Muqir ialah pemberi pengakuan, iaitu individu yang membuat pengakuan bahawa dirinya mempunyai hutang.'
+            },
+            {
+                level: 'mudah', topic: 'Pesaksian', points: 100,
+                q: 'Dalam rukun Pesaksian, siapakah \'Syahid\'?',
+                options: [
+                    'Pihak yang berhutang.',
+                    'Perkara yang disaksikan.',
+                    'Saksi (individu yang menyaksikan urusan hutang).',
+                    'Pihak yang mendapat manfaat.'
+                ],
+                correct: 2,
+                explain: 'Syahid ialah saksi, iaitu individu yang menyaksikan urusan hutang tersebut.'
+            },
+
+            // --- TAHAP SEDERHANA (7 Soalan) ---
+            {
+                level: 'sederhana', topic: 'Al-Ju\'alah', points: 200,
+                q: 'Manakah antara berikut merupakan rukun Al-Ju\'alah?',
+                options: [
+                    'Muqir, Muqarr Lahu, Muqarr Bih',
+                    'Al-\'Aqid, Manfaat, Ujrah',
+                    'Syahid, Masyhud Bih',
+                    'Ja\'il, \'Amil, \'Amal, Ju\'l dan Sighah.'
+                ],
+                correct: 3,
+                explain: 'Rukun Al-Ju\'alah ada 5: Ja\'il (pemberi tawaran), \'Amil (pekerja), \'Amal (pekerjaan), Ju\'l (ganjaran), dan Sighah (lafaz).'
+            },
+            {
+                level: 'sederhana', topic: 'Al-Ju\'alah', points: 200,
+                q: 'Dalam Al-Ju\'alah, siapakah yang dimaksudkan dengan \'Ja\'il\'?',
+                options: [
+                    'Pihak yang menawarkan ganjaran.',
+                    'Orang yang melakukan pekerjaan.',
+                    'Pekerjaan yang dilakukan.',
+                    'Ganjaran yang dijanjikan.'
+                ],
+                correct: 0,
+                explain: 'Ja\'il ialah pihak yang menawarkan ganjaran kepada sesiapa yang berjaya melaksanakan kerja.'
+            },
+            {
+                level: 'sederhana', topic: 'Al-Ju\'alah', points: 200,
+                q: 'Dalam Al-Ju\'alah, apakah maksud \'\'Amil\'?',
+                options: [
+                    'Pihak yang menawarkan ganjaran.',
+                    'Orang yang melakukan pekerjaan.',
+                    'Lafaz janji ganjaran.',
+                    'Ganjaran yang dijanjikan.'
+                ],
+                correct: 1,
+                explain: '\'Amil ialah orang yang melakukan pekerjaan yang ditawarkan dalam akad Al-Ju\'alah.'
+            },
+            {
+                level: 'sederhana', topic: 'Pesaksian', points: 200,
+                q: 'Berapakah bilangan saksi yang disyaratkan dalam Pesaksian?',
+                options: [
+                    'Seorang lelaki sahaja.',
+                    'Dua orang perempuan sahaja.',
+                    'Dua orang lelaki, atau seorang lelaki bersama dua orang perempuan.',
+                    'Tiga orang lelaki.'
+                ],
+                correct: 2,
+                explain: 'Syarat bilangan saksi dalam urusan hutang ialah dua orang lelaki, atau seorang lelaki bersama dua orang perempuan.'
+            },
+            {
+                level: 'sederhana', topic: 'Pengakuan', points: 200,
+                q: 'Manakah antara berikut BUKAN syarat Pengakuan?',
+                options: [
+                    'Berakal',
+                    'Baligh dan sukarela',
+                    'Dipaksa oleh pihak ketiga.',
+                    'Jelas dan tidak bercanggah dengan syarak'
+                ],
+                correct: 2,
+                explain: 'Syarat pengakuan mestilah berakal, baligh, sukarela, jelas, dan tidak bercanggah dengan syarak (bukan dipaksa).'
+            },
+            {
+                level: 'sederhana', topic: 'Ijarah', points: 200,
+                q: 'Apakah yang dimaksudkan dengan \'Ujrah\' dalam rukun Ijarah?',
+                options: [
+                    'Pihak yang melakukan akad.',
+                    'Lafaz ijab dan kabul.',
+                    'Manfaat atau perkhidmatan.',
+                    'Bayaran atau upah yang diberikan sebagai balasan terhadap manfaat.'
+                ],
+                correct: 3,
+                explain: 'Ujrah ialah bayaran atau upah yang diberikan sebagai balasan terhadap manfaat atau perkhidmatan.'
+            },
+            {
+                level: 'sederhana', topic: 'Ijarah', points: 200,
+                q: 'Dalam rukun Ijarah, apakah itu \'Sighah\'?',
+                options: [
+                    'Lafaz ijab dan kabul menunjukkan persetujuan kedua-dua pihak.',
+                    'Bayaran sewaan.',
+                    'Pihak yang melakukan akad.',
+                    'Tempoh sewaan.'
+                ],
+                correct: 0,
+                explain: 'Sighah ialah lafaz ijab dan kabul yang menunjukkan persetujuan kedua-dua pihak.'
+            },
+
+            // --- TAHAP SUSAH (6 Soalan) ---
+            {
+                level: 'susah', topic: 'Al-Ju\'alah', points: 300,
+                q: 'Surah dan ayat manakah yang menjadi dalil Al-Ju\'alah berkenaan kehilangan cupak raja?',
+                options: [
+                    'Surah Al-Baqarah ayat 282',
+                    'Surah Yusuf ayat 72.',
+                    'Surah Al-Maidah ayat 1',
+                    'Surah An-Nisa ayat 58'
+                ],
+                correct: 1,
+                explain: 'Dalil Al-Ju\'alah terdapat dalam Surah Yusuf ayat 72 tentang tawaran muatan seekor unta bagi sesiapa yang memulangkan cupak raja.'
+            },
+            {
+                level: 'susah', topic: 'Ijarah', points: 300,
+                q: 'Apakah perbezaan antara Ijarah Al-A\'yan dan Ijarah Al-A\'mal?',
+                options: [
+                    'Al-A\'yan untuk hutang, Al-A\'mal untuk saksi.',
+                    'Al-A\'yan haram, Al-A\'mal harus.',
+                    'Ijarah Al-A\'yan melibatkan sewaan manfaat benda/harta, manakala Ijarah Al-A\'mal melibatkan perkhidmatan atau pekerjaan.',
+                    'Kedua-duanya sama sahaja.'
+                ],
+                correct: 2,
+                explain: 'Ijarah Al-A\'yan ialah akad sewaan manfaat benda/harta, manakala Ijarah Al-A\'mal melibatkan perkhidmatan atau pekerjaan.'
+            },
+            {
+                level: 'susah', topic: 'Pesaksian', points: 300,
+                q: 'Dalam rukun Pesaksian, siapakah yang dimaksudkan dengan \'Masyhud \'Alaih\'?',
+                options: [
+                    'Individu yang mendapat manfaat keterangan saksi.',
+                    'Saksi yang melihat urusan.',
+                    'Jumlah hutang yang dituntut.',
+                    'Pihak yang dikenakan pengakuan atau tuntutan (individu yang mempunyai tanggungan hutang).'
+                ],
+                correct: 3,
+                explain: 'Masyhud \'Alaih ialah pihak yang dikenakan pengakuan atau tuntutan, iaitu individu yang mempunyai tanggungan hutang.'
+            },
+            {
+                level: 'susah', topic: 'Pengakuan', points: 300,
+                q: 'Dalam rukun Pengakuan, apakah maksud \'Muqarr Lahu\'?',
+                options: [
+                    'Pihak yang menerima pengakuan (mempunyai hak terhadap hutang tersebut).',
+                    'Individu yang mengaku berhutang.',
+                    'Hutang yang diakui.',
+                    'Lafaz pengakuan.'
+                ],
+                correct: 0,
+                explain: 'Muqarr Lahu ialah pihak yang menerima pengakuan, iaitu individu yang mempunyai hak terhadap hutang tersebut.'
+            },
+            {
+                level: 'susah', topic: 'Al-Ju\'alah', points: 300,
+                q: 'Manakah antara berikut merupakan syarat sah Al-Ju\'alah?',
+                options: [
+                    'Ganjaran boleh dirahsiakan.',
+                    'Ganjaran diketahui dan halal, pekerjaan dibenarkan syarak, hasil jelas, dan pemberi ada kuasa terhadap ganjaran.',
+                    'Pekerjaan tidak perlu jelas.',
+                    'Ganjaran diberikan tanpa syarat.'
+                ],
+                correct: 1,
+                explain: 'Syarat sah Al-Ju\'alah: ganjaran diketahui & halal, kerja dibenarkan syarak, hasil jelas, dan pemberi ada kuasa atas ganjaran.'
+            },
+            {
+                level: 'susah', topic: 'Ijarah', points: 300,
+                q: 'Manakah antara berikut merupakan syarat sah Ijarah?',
+                options: [
+                    'Tempoh sewaan tidak perlu diketahui.',
+                    'Kadar bayaran ikut suka penyewa.',
+                    'Manfaat diketahui jelas & diharuskan syarak, kadar bayaran dipersetujui jelas, dan tempoh sewaan diketahui.',
+                    'Manfaat boleh bercanggah dengan syarak.'
+                ],
+                correct: 2,
+                explain: 'Syarat sah Ijarah: manfaat jelas & harus di sisi syarak, kadar bayaran dipersetujui jelas, dan tempoh sewaan diketahui.'
+            }
+        ];
+
+        /* =====================================================================
+           3. SISTEM AUDIO SINTETIK (WEB AUDIO API)
+        ===================================================================== */
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+            if (isMuted || !audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxJump() { playTone(280, 'sine', 0.18, 0.16, 600); }
+        function sfxDuck() { playTone(220, 'triangle', 0.14, 0.12, 110); }
+        function sfxCoin() { playTone(980, 'sine', 0.12, 0.12, 1320); }
+        function sfxHit() { playTone(140, 'sawtooth', 0.28, 0.2, 55); }
+        function sfxOrb() {
+            playTone(523, 'sine', 0.12, 0.14);
+            setTimeout(() => playTone(659, 'sine', 0.12, 0.14), 80);
+            setTimeout(() => playTone(784, 'sine', 0.2, 0.14), 160);
+        }
+        function sfxCorrect() {
+            playTone(523, 'triangle', 0.15, 0.18);
+            setTimeout(() => playTone(659, 'triangle', 0.15, 0.18), 100);
+            setTimeout(() => playTone(1046, 'triangle', 0.3, 0.2), 200);
+        }
+        function sfxWrong() {
+            playTone(300, 'sawtooth', 0.2, 0.12, 220);
+            setTimeout(() => playTone(220, 'sawtooth', 0.28, 0.12, 160), 140);
+        }
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('btnMute').textContent = isMuted ? '🔇' : '🔊';
+        }
+
+        /* =====================================================================
+           4. PEMBOLEHUBAH & KEADAAN PERMAINAN
+        ===================================================================== */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let selectedChar = CHARACTERS[0];
+        let selectedDiff = 'campur';
+        let playerName = 'Wira Muamalat';
+
+        let gameState = 'menu'; // 'menu', 'playing', 'paused_quiz', 'ended'
+        let animationId = null;
+        let lastTime = 0;
+
+        // Statistik Permainan
+        let score = 0;
+        let coins = 0;
+        let lives = 3;
+        let distance = 0;
+        let baseSpeed = 0.36;
+        let currentSpeed = 0.36;
+
+        // Pembolehubah Kuiz (dideklarasi dengan jelas)
+        let quizQueue = [];
+        let quizIndex = 0;
+        let correctCount = 0;
+        let wrongCount = 0;
+        let currentQuestion = null;
+
+        // Dimensi Logik Kanvas (untuk HiDPI / 4K)
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let ambientBokeh = [];
+
+        // Objek 3D (z: 0 = dekat kamera, z: 1 = ufuk/jauh)
+        let entities = [];
+        let sceneryProps = [];
+        let spawnTimer = 0;
+        let orbSpawnTimer = 6;
+        let particles = [];
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 4);
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            canvas.style.width = viewW + 'px';
+            canvas.style.height = viewH + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function initAmbientBokeh() {
+            ambientBokeh = [];
+            for (let i = 0; i < 28; i++) {
+                ambientBokeh.push({
+                    x: Math.random(),
+                    y: Math.random() * 0.72,
+                    r: 1.8 + Math.random() * 4.2,
+                    speed: 0.012 + Math.random() * 0.025,
+                    drift: (Math.random() - 0.5) * 0.015,
+                    alpha: 0.18 + Math.random() * 0.42
+                });
+            }
+        }
+        initAmbientBokeh();
+
+        // Pemain
+        const player = {
+            lane: 0, // -1 (kiri), 0 (tengah), 1 (kanan)
+            targetLane: 0,
+            x: 0,
+            y: 0, // ketinggian lompatan
+            vy: 0,
+            isJumping: false,
+            isDucking: false,
+            duckTimer: 0,
+            invulnTimer: 0,
+            runCycle: 0
+        };
+
+        /* =====================================================================
+           5. FUNGSI UNJURAN 3D PERSPEKTIF & PEMBINAAN MENU
+        ===================================================================== */
+        function project(lane, z) {
+            const w = viewW;
+            const h = viewH;
+            const horizonY = h * 0.30;
+            const p = Math.pow(z, 1.55); // Lengkung perspektif
+            const roadTopW = Math.min(w * 0.12, 95);
+            const roadBotW = Math.min(w * 0.82, 620);
+            const roadW = roadTopW + (roadBotW - roadTopW) * p;
+            const laneW = roadW / 3;
+            const x = w / 2 + lane * laneW;
+            const y = horizonY + (h - horizonY) * p;
+            const scale = 0.22 + 0.78 * p;
+            return { x, y, scale, laneW };
+        }
+
+        function renderCharacterGrid() {
+            const grid = document.getElementById('characterGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            CHARACTERS.forEach(c => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `char-card btn-game p-2.5 rounded-2xl border-2 border-white/15 bg-slate-800/70 flex flex-col items-center gap-1 ${c.id === selectedChar.id ? 'selected' : ''}`;
+                card.innerHTML = `
+                    <div class="w-12 h-12 flex items-center justify-center">${c.svg}</div>
+                    <div class="font-game font-bold text-sm text-white">${c.name}</div>
+                    <div class="text-[10px] text-purple-200/80">${c.role}</div>
+                `;
+                card.onclick = () => {
+                    selectedChar = c;
+                    renderCharacterGrid();
+                    initAudio();
+                    playTone(620, 'sine', 0.08, 0.1);
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        function updateHighScoreUI() {
+            const el = document.getElementById('highScoreDisplay');
+            if (!el) return;
+            try {
+                const saved = JSON.parse(localStorage.getItem('muamalat_dash_hs') || 'null');
+                if (saved) {
+                    el.textContent = `${saved.score} mata (${saved.name})`;
+                } else {
+                    el.textContent = 'Belum ada rekod';
+                }
+            } catch (e) {
+                el.textContent = 'Belum ada rekod';
+            }
+        }
+
+        function saveHighScore(newScore, name) {
+            try {
+                const saved = JSON.parse(localStorage.getItem('muamalat_dash_hs') || 'null');
+                if (!saved || newScore > saved.score) {
+                    localStorage.setItem('muamalat_dash_hs', JSON.stringify({ score: newScore, name }));
+                }
+            } catch (e) {}
+            updateHighScoreUI();
+        }
+
+        function selectDifficulty(diff, btn) {
+            selectedDiff = diff;
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+            if (btn) btn.classList.add('selected');
+            initAudio();
+            playTone(540, 'sine', 0.08, 0.1);
+        }
+
+        /* =====================================================================
+           6. MULA, KAWALAN & TAMAT PERMAINAN
+        ===================================================================== */
+        function buildQuizQueue() {
+            let pool = [];
+            if (selectedDiff === 'campur') {
+                pool = [...ALL_QUESTIONS];
+            } else {
+                pool = ALL_QUESTIONS.filter(q => q.level === selectedDiff);
+                const others = ALL_QUESTIONS.filter(q => q.level !== selectedDiff);
+                pool = pool.concat(others);
+            }
+            // Susun secara rawak
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            return pool.slice(0, 20);
+        }
+
+        function startGame() {
+            initAudio();
+            const nameInput = document.getElementById('playerNameInput');
+            playerName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'Wira Muamalat';
+
+            score = 0;
+            coins = 0;
+            lives = 3;
+            distance = 0;
+            entities = [];
+            sceneryProps = [];
+            particles = [];
+            spawnTimer = 1.2;
+            orbSpawnTimer = 5;
+
+            if (selectedDiff === 'mudah') baseSpeed = 0.28;
+            else if (selectedDiff === 'sederhana') baseSpeed = 0.34;
+            else if (selectedDiff === 'susah') baseSpeed = 0.42;
+            else baseSpeed = 0.34;
+            currentSpeed = baseSpeed;
+
+            player.lane = 0;
+            player.targetLane = 0;
+            player.y = 0;
+            player.vy = 0;
+            player.isJumping = false;
+            player.isDucking = false;
+            player.duckTimer = 0;
+            player.invulnTimer = 0;
+
+            quizQueue = buildQuizQueue();
+            quizIndex = 0;
+            correctCount = 0;
+            wrongCount = 0;
+            currentQuestion = null;
+
+            // Pra-jana hiasan pemandangan supaya tidak kosong di awal
+            for (let i = 0; i < 14; i++) {
+                spawnSceneryRow(i / 14);
+            }
+
+            // Kemas kini HUD
+            document.getElementById('hudPlayerName').textContent = playerName;
+            document.getElementById('hudAvatar').innerHTML = selectedChar.svg;
+            document.getElementById('hudDiffBadge').textContent = selectedDiff.toUpperCase();
+            updateHUD();
+
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('quizModal').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+
+            gameState = 'playing';
+            lastTime = performance.now();
+            if (animationId) cancelAnimationFrame(animationId);
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function backToMenu() {
+            gameState = 'menu';
+            if (animationId) cancelAnimationFrame(animationId);
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('quizModal').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('menuScreen').classList.remove('hidden');
+            updateHighScoreUI();
+        }
+
+        function updateHUD() {
+            document.getElementById('hudScore').textContent = Math.floor(score);
+            document.getElementById('hudCoins').textContent = coins;
+            document.getElementById('hudQuizCount').textContent = `${quizIndex}/${quizQueue.length || 20}`;
+            const pct = Math.min(100, (quizIndex / (quizQueue.length || 20)) * 100);
+            document.getElementById('hudQuizBar').style.width = pct + '%';
+
+            const heartsEl = document.getElementById('hudHearts');
+            heartsEl.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const span = document.createElement('span');
+                span.textContent = i < lives ? '❤️' : '🖤';
+                heartsEl.appendChild(span);
+            }
+        }
+
+        function endGame(won = false) {
+            gameState = 'ended';
+            if (animationId) cancelAnimationFrame(animationId);
+            const finalScore = Math.floor(score);
+            saveHighScore(finalScore, playerName);
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('quizModal').classList.add('hidden');
+            document.getElementById('resultScreen').classList.remove('hidden');
+
+            document.getElementById('resEmoji').textContent = won ? '🏆' : '🌟';
+            document.getElementById('resTitle').textContent = won ? 'Tahniah! Selesai!' : 'Tamat Permainan!';
+            let rank = 'Pelajar Baru';
+            if (correctCount >= 18) rank = 'Pakar Fiqh Muamalat!';
+            else if (correctCount >= 13) rank = 'Cendekiawan Hebat!';
+            else if (correctCount >= 8) rank = 'Pejuang Ilmu!';
+            document.getElementById('resRank').textContent = rank;
+
+            document.getElementById('resName').textContent = playerName;
+            document.getElementById('resChar').textContent = selectedChar.name;
+            document.getElementById('resDiff').textContent = selectedDiff;
+            document.getElementById('resCoins').textContent = coins;
+            document.getElementById('resScore').textContent = finalScore;
+            document.getElementById('resCorrect').textContent = correctCount;
+            document.getElementById('resWrong').textContent = wrongCount;
+        }
+
+        /* =====================================================================
+           7. KAWALAN PAPAN KEKUNCI & SENTUH
+        ===================================================================== */
+        function handleAction(action, e) {
+            if (e) e.preventDefault();
+            if (gameState !== 'playing') return;
+            initAudio();
+
+            if (action === 'left' && player.targetLane > -1) {
+                player.targetLane--;
+                playTone(340, 'sine', 0.06, 0.08);
+            } else if (action === 'right' && player.targetLane < 1) {
+                player.targetLane++;
+                playTone(380, 'sine', 0.06, 0.08);
+            } else if (action === 'jump' && !player.isJumping) {
+                player.isJumping = true;
+                player.isDucking = false;
+                player.vy = 540;
+                sfxJump();
+            } else if (action === 'duck') {
+                player.isDucking = true;
+                player.duckTimer = 0.65;
+                if (player.isJumping) player.vy = -480;
+                sfxDuck();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (gameState === 'playing') {
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') handleAction('left');
+                else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') handleAction('right');
+                else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+                    e.preventDefault();
+                    handleAction('jump');
+                } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                    e.preventDefault();
+                    handleAction('duck');
+                } else if (e.key === 'q' || e.key === 'Q') {
+                    triggerQuiz();
+                }
+            }
+        });
+
+        /* =====================================================================
+           8. SISTEM KUIZ INTERAKTIF
+        ===================================================================== */
+        function triggerQuiz() {
+            if (gameState !== 'playing') return;
+            if (quizIndex >= quizQueue.length) {
+                endGame(true);
+                return;
+            }
+            gameState = 'paused_quiz';
+            sfxOrb();
+            currentQuestion = quizQueue[quizIndex];
+
+            const lvlBadge = document.getElementById('qLevelBadge');
+            lvlBadge.textContent = currentQuestion.level.toUpperCase();
+            if (currentQuestion.level === 'mudah') {
+                lvlBadge.className = 'text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+            } else if (currentQuestion.level === 'sederhana') {
+                lvlBadge.className = 'text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+            } else {
+                lvlBadge.className = 'text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40';
+            }
+
+            document.getElementById('qTopicBadge').textContent = currentQuestion.topic;
+            document.getElementById('qProgress').textContent = quizIndex + 1;
+            document.getElementById('qTotal').textContent = quizQueue.length;
+            document.getElementById('qText').textContent = currentQuestion.q;
+
+            const optsEl = document.getElementById('qOptions');
+            optsEl.innerHTML = '';
+            currentQuestion.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-game w-full text-left p-3 sm:p-3.5 rounded-xl bg-slate-800/80 hover:bg-indigo-800/80 border-2 border-white/15 text-sm sm:text-base font-semibold text-white transition';
+                btn.innerHTML = `<span class="inline-block w-6 h-6 text-center leading-6 rounded-lg bg-sky-500/25 text-sky-300 font-bold mr-2">${String.fromCharCode(65 + idx)}</span> ${opt}`;
+                btn.onclick = () => selectAnswer(idx, btn);
+                optsEl.appendChild(btn);
+            });
+
+            document.getElementById('qFeedback').classList.add('hidden');
+            document.getElementById('btnNextQuestion').classList.add('hidden');
+            document.getElementById('quizModal').classList.remove('hidden');
+        }
+
+        function selectAnswer(idx, clickedBtn) {
+            if (!currentQuestion) return;
+            const buttons = document.querySelectorAll('#qOptions button');
+            buttons.forEach(b => b.disabled = true);
+
+            const fbBox = document.getElementById('qFeedback');
+            const fbTitle = document.getElementById('qFeedbackTitle');
+            const fbText = document.getElementById('qFeedbackText');
+
+            if (idx === currentQuestion.correct) {
+                correctCount++;
+                score += currentQuestion.points;
+                sfxCorrect();
+                clickedBtn.classList.add('border-emerald-400', 'bg-emerald-900/60');
+                fbBox.className = 'rounded-2xl p-4 mb-4 border text-sm bg-emerald-950/80 border-emerald-400/50';
+                fbTitle.className = 'font-game font-bold text-base sm:text-lg mb-1 text-emerald-300';
+                fbTitle.textContent = `✅ BETUL! (+${currentQuestion.points} mata)`;
+            } else {
+                wrongCount++;
+                sfxWrong();
+                clickedBtn.classList.add('border-rose-400', 'bg-rose-900/60');
+                buttons[currentQuestion.correct].classList.add('border-emerald-400', 'bg-emerald-900/40');
+                fbBox.className = 'rounded-2xl p-4 mb-4 border text-sm bg-rose-950/80 border-rose-400/50';
+                fbTitle.className = 'font-game font-bold text-base sm:text-lg mb-1 text-rose-300';
+                fbTitle.textContent = '❌ Kurang Tepat!';
+            }
+
+            fbText.textContent = currentQuestion.explain;
+            fbBox.classList.remove('hidden');
+            document.getElementById('btnNextQuestion').classList.remove('hidden');
+            quizIndex++;
+            updateHUD();
+        }
+
+        function closeQuizAndResume() {
+            document.getElementById('quizModal').classList.add('hidden');
+            currentQuestion = null;
+            if (quizIndex >= quizQueue.length) {
+                endGame(true);
+                return;
+            }
+            gameState = 'playing';
+            lastTime = performance.now();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        /* =====================================================================
+           9. PENJANAAN OBJEK, HALANGAN & PEMANDANGAN
+        ===================================================================== */
+        function spawnSceneryRow(zPos = 0.01) {
+            const buildingColors = ['#fde68a', '#bae6fd', '#fecdd3', '#ddd6fe', '#bbf7d0'];
+            const roofColors = ['#0f766e', '#1d4ed8', '#be123c', '#6d28d9'];
+            const flowerColors = ['#f43f5e', '#facc15', '#38bdf8', '#e879f9'];
+
+            [-1, 1].forEach(side => {
+                const r = Math.random();
+                if (r < 0.35) {
+                    sceneryProps.push({
+                        kind: 'building',
+                        lane: side * (2.55 + Math.random() * 0.55),
+                        z: zPos,
+                        side,
+                        heightFactor: 0.85 + Math.random() * 0.4,
+                        color: buildingColors[Math.floor(Math.random() * buildingColors.length)],
+                        roof: roofColors[Math.floor(Math.random() * roofColors.length)]
+                    });
+                } else if (r < 0.6) {
+                    sceneryProps.push({
+                        kind: 'palm',
+                        lane: side * (2.1 + Math.random() * 0.5),
+                        z: zPos,
+                        side,
+                        heightFactor: 0.85 + Math.random() * 0.35
+                    });
+                } else if (r < 0.82) {
+                    sceneryProps.push({
+                        kind: 'tree',
+                        lane: side * (2.1 + Math.random() * 0.6),
+                        z: zPos,
+                        side,
+                        heightFactor: 0.85 + Math.random() * 0.3
+                    });
+                } else {
+                    sceneryProps.push({
+                        kind: 'lamp',
+                        lane: side * 1.72,
+                        z: zPos,
+                        side
+                    });
+                }
+
+                if (Math.random() < 0.7) {
+                    sceneryProps.push({
+                        kind: 'flower',
+                        lane: side * (1.82 + Math.random() * 0.28),
+                        z: zPos,
+                        side,
+                        color: flowerColors[Math.floor(Math.random() * flowerColors.length)]
+                    });
+                }
+            });
+        }
+
+        function spawnWave() {
+            const lane = Math.floor(Math.random() * 3) - 1;
+            const r = Math.random();
+            if (r < 0.35) {
+                // Tembok batu (elak tukar lorong)
+                entities.push({ type: 'wall', lane, z: 0.01 });
+            } else if (r < 0.6) {
+                // Tong kayu (lompat)
+                entities.push({ type: 'barrel', lane, z: 0.01 });
+            } else if (r < 0.8) {
+                // Palang rendah (guling)
+                entities.push({ type: 'barrier', lane, z: 0.01 });
+            }
+            // Barisan syiling di lorong lain
+            const coinLane = (lane + 2) % 3 - 1;
+            for (let i = 0; i < 3; i++) {
+                entities.push({ type: 'coin', lane: coinLane, z: Math.max(0.01, 0.01 - i * 0.04) });
+            }
+        }
+
+        function spawnQuizOrb() {
+            if (quizIndex >= quizQueue.length) return;
+            const lane = Math.floor(Math.random() * 3) - 1;
+            entities.push({ type: 'orb', lane, z: 0.01 });
+        }
+
+        function drawSceneryProp(prop, timeSec) {
+            const pos = project(prop.lane, prop.z);
+            const s = pos.scale;
+            if (s < 0.05) return;
+
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+
+            if (prop.kind === 'building') {
+                const bw = 118 * s;
+                const bh = 140 * s * prop.heightFactor;
+                // Bayang-bayang lembut bangunan
+                const shadowGrad = ctx.createRadialGradient(0, 4 * s, bw * 0.1, 0, 4 * s, bw * 0.72);
+                shadowGrad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+                shadowGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+                ctx.fillStyle = shadowGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 4 * s, bw * 0.72, 16 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Badan bangunan pastel dengan pencahayaan sisi
+                const bGrad = ctx.createLinearGradient(-bw / 2, -bh, bw / 2, 0);
+                bGrad.addColorStop(0, prop.color);
+                bGrad.addColorStop(1, '#ffffff');
+                ctx.fillStyle = bGrad;
+                ctx.beginPath();
+                ctx.roundRect(-bw / 2, -bh, bw, bh, 9 * s);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+                ctx.lineWidth = Math.max(1, 2 * s);
+                ctx.stroke();
+
+                // Garisan hiasan dinding
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+                ctx.fillRect(-bw / 2, -bh * 0.5, bw, 4 * s);
+
+                // Bumbung teres & kubah berkilau
+                ctx.fillStyle = prop.roof;
+                ctx.beginPath();
+                ctx.roundRect(-bw / 2 - 5 * s, -bh - 13 * s, bw + 10 * s, 17 * s, 5 * s);
+                ctx.fill();
+
+                const domeGrad = ctx.createRadialGradient(-bw * 0.08, -bh - 22 * s, 2 * s, 0, -bh - 13 * s, bw * 0.32);
+                domeGrad.addColorStop(0, '#fef08a');
+                domeGrad.addColorStop(0.35, prop.roof);
+                domeGrad.addColorStop(1, '#1e1b4b');
+                ctx.fillStyle = domeGrad;
+                ctx.beginPath();
+                ctx.arc(0, -bh - 13 * s, bw * 0.28, Math.PI, 0);
+                ctx.fill();
+
+                // Gerbang pintu kedai
+                ctx.fillStyle = '#451a03';
+                ctx.beginPath();
+                ctx.roundRect(-bw * 0.17, -bh * 0.38, bw * 0.34, bh * 0.38, [16 * s, 16 * s, 0, 0]);
+                ctx.fill();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = Math.max(0.8, 1.5 * s);
+                ctx.stroke();
+
+                // Tingkap lengkung bercahaya keemasan
+                ctx.save();
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 10 * s;
+                ctx.fillStyle = '#fef08a';
+                [-0.36, -0.1, 0.16].forEach(wx => {
+                    ctx.beginPath();
+                    ctx.roundRect(bw * wx, -bh * 0.76, bw * 0.2, bh * 0.2, [8 * s, 8 * s, 2 * s, 2 * s]);
+                    ctx.fill();
+                });
+                ctx.restore();
+            } else if (prop.kind === 'palm') {
+                // Pokok Palma / Kurma berlapis dengan highlight
+                const h = 132 * s * prop.heightFactor;
+                const sway = Math.sin(timeSec * 1.8 + prop.z * 8) * 5 * s;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 3 * s, 28 * s, 9 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 12 * s;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(prop.side * 12 * s, -h * 0.5, sway, -h);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 5 * s;
+                ctx.beginPath();
+                ctx.moveTo(-2 * s, 0);
+                ctx.quadraticCurveTo(prop.side * 10 * s, -h * 0.5, sway - 2 * s, -h);
+                ctx.stroke();
+
+                // Daun palma berlapis
+                ctx.translate(sway, -h);
+                for (let a = 0; a < 7; a++) {
+                    const ang = (a / 7) * Math.PI * 2 + Math.sin(timeSec * 1.5) * 0.07;
+                    ctx.save();
+                    ctx.rotate(ang);
+                    ctx.fillStyle = a % 2 === 0 ? '#15803d' : '#22c55e';
+                    ctx.beginPath();
+                    ctx.ellipse(25 * s, 0, 30 * s, 8.5 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+                    ctx.beginPath();
+                    ctx.ellipse(24 * s, -2 * s, 18 * s, 2.5 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+                ctx.fillStyle = '#14532d';
+                ctx.beginPath();
+                ctx.arc(0, 0, 10 * s, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (prop.kind === 'tree') {
+                // Pokok Rendang Berdaun Lebat dengan Highlight Matahari
+                const h = 98 * s * prop.heightFactor;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 3 * s, 34 * s, 11 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(-7.5 * s, -h * 0.55, 15 * s, h * 0.55);
+
+                ctx.fillStyle = '#14532d';
+                ctx.beginPath();
+                ctx.arc(0, -h * 0.72, 31 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#16a34a';
+                ctx.beginPath();
+                ctx.arc(-14 * s, -h * 0.68, 21 * s, 0, Math.PI * 2);
+                ctx.arc(14 * s, -h * 0.68, 21 * s, 0, Math.PI * 2);
+                ctx.arc(0, -h * 0.92, 23 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.arc(-5 * s, -h * 0.98, 12 * s, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (prop.kind === 'lamp') {
+                // Tiang Lampu Jalan dengan kolam cahaya lembut
+                const h = 96 * s;
+                const poolGrad = ctx.createRadialGradient(0, 0, 2 * s, 0, 0, 36 * s);
+                poolGrad.addColorStop(0, 'rgba(254, 240, 138, 0.35)');
+                poolGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                ctx.fillStyle = poolGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 36 * s, 12 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-3.5 * s, -h, 7 * s, h);
+                ctx.fillStyle = '#fef9c3';
+                ctx.shadowColor = '#facc15';
+                ctx.shadowBlur = 18 * s;
+                ctx.beginPath();
+                ctx.arc(0, -h, 10 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            } else if (prop.kind === 'flower') {
+                // Rumpun rumput & bunga kecil
+                ctx.fillStyle = '#15803d';
+                ctx.beginPath();
+                ctx.ellipse(0, -4 * s, 15 * s, 8.5 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = prop.color;
+                ctx.beginPath();
+                ctx.arc(-5 * s, -8 * s, 4.2 * s, 0, Math.PI * 2);
+                ctx.arc(5 * s, -6 * s, 4.2 * s, 0, Math.PI * 2);
+                ctx.arc(0, -12 * s, 4.5 * s, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+// ... existing code ... -->
+        function drawBackground(timeSec) {
+            const w = viewW;
+            const h = viewH;
+            const horizonY = h * 0.30;
+
+            // Langit Gradien Realistik + Fantasi (Twilight Golden-Aurora)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+            skyGrad.addColorStop(0, '#09092b');
+            skyGrad.addColorStop(0.26, '#1e1b4b');
+            skyGrad.addColorStop(0.55, '#4c1d95');
+            skyGrad.addColorStop(0.80, '#c084fc');
+            skyGrad.addColorStop(0.94, '#fde68a');
+            skyGrad.addColorStop(1, '#fb923c');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, horizonY + 2);
+
+            // Bintang Berkelipan Lembut
+            for (let i = 0; i < 42; i++) {
+                const sx = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+                const sy = (Math.sin(i * 78.233) * 43758.5453) % 1;
+                const px = Math.abs(sx) * w;
+                const py = Math.abs(sy) * (horizonY * 0.65);
+                const twinkle = 0.35 + 0.65 * Math.sin(timeSec * (1.8 + (i % 4)) + i);
+                ctx.fillStyle = `rgba(255, 255, 255, ${twinkle * 0.75})`;
+                ctx.beginPath();
+                ctx.arc(px, py, (i % 3 === 0 ? 1.8 : 1.0), 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Aurora Borealis Fantasi Beralun di Langit
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            for (let a = 0; a < 2; a++) {
+                const aurGrad = ctx.createLinearGradient(0, 0, w, horizonY * 0.7);
+                aurGrad.addColorStop(0, a === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(52, 211, 153, 0.18)');
+                aurGrad.addColorStop(0.5, a === 0 ? 'rgba(192, 132, 252, 0.25)' : 'rgba(250, 204, 21, 0.14)');
+                aurGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = aurGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, horizonY * 0.45);
+                for (let x = 0; x <= w; x += 28) {
+                    const y = horizonY * (0.28 + a * 0.12) + Math.sin(x * 0.005 + timeSec * (0.5 + a * 0.25) + a) * 26;
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(w, horizonY * 0.68);
+                ctx.lineTo(0, horizonY * 0.68);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Bulan Sabit / Matahari Senja Bercahaya Volumetrik
+            const sunX = w * 0.78;
+            const sunY = h * 0.15;
+            ctx.save();
+            const haloGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.max(w, h) * 0.40);
+            haloGrad.addColorStop(0, 'rgba(255, 251, 235, 0.96)');
+            haloGrad.addColorStop(0.14, 'rgba(254, 240, 138, 0.52)');
+            haloGrad.addColorStop(0.45, 'rgba(192, 132, 252, 0.22)');
+            haloGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = haloGrad;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, Math.max(w, h) * 0.40, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.translate(sunX, sunY);
+            ctx.rotate(timeSec * 0.025);
+            for (let i = 0; i < 12; i++) {
+                ctx.rotate((Math.PI * 2) / 12);
+                ctx.fillStyle = 'rgba(255, 251, 235, 0.055)';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-18, -Math.max(w, h) * 0.55);
+                ctx.lineTo(18, -Math.max(w, h) * 0.55);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Teras Cahaya + Siluet Bulan Sabit Halus
+            ctx.save();
+            ctx.fillStyle = '#fffbeb';
+            ctx.shadowColor = '#fde047';
+            ctx.shadowBlur = 42;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Pulau Terapung Fantasi di Ufuk (dengan Air Terjun Cahaya)
+            const islands = [
+                { x: w * 0.22, y: horizonY * 0.52, s: 1.0, phase: 0 },
+                { x: w * 0.62, y: horizonY * 0.44, s: 0.72, phase: 2.1 }
+            ];
+            islands.forEach(isl => {
+                const iy = isl.y + Math.sin(timeSec * 1.1 + isl.phase) * 7;
+                ctx.save();
+                ctx.translate(isl.x, iy);
+                ctx.scale(isl.s, isl.s);
+                // Air terjun cahaya
+                const wfGrad = ctx.createLinearGradient(0, 8, 0, 75);
+                wfGrad.addColorStop(0, 'rgba(125, 211, 252, 0.55)');
+                wfGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+                ctx.fillStyle = wfGrad;
+                ctx.fillRect(-5, 8, 10, 68);
+                // Batu bawah pulau
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.moveTo(-42, 0);
+                ctx.lineTo(42, 0);
+                ctx.lineTo(16, 26);
+                ctx.lineTo(0, 38);
+                ctx.lineTo(-18, 22);
+                ctx.closePath();
+                ctx.fill();
+                // Padang rumput bercahaya atas pulau
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 44, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Menara kristal kecil
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.moveTo(-12, -4);
+                ctx.lineTo(-6, -24);
+                ctx.lineTo(0, -4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Awan Realistik Berlapis dengan Pencahayaan Bawah Keemasan
+            for (let i = 0; i < 5; i++) {
+                const cx = ((w * (i * 0.25) + timeSec * (6 + i * 1.8)) % (w + 260)) - 130;
+                const cy = h * (0.07 + (i % 3) * 0.05);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+                ctx.beginPath();
+                ctx.ellipse(cx + 26, cy + 10, 48, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(241, 245, 249, 0.65)';
+                ctx.beginPath();
+                ctx.arc(cx, cy + 2, 20, 0, Math.PI * 2);
+                ctx.arc(cx + 24, cy - 6, 26, 0, Math.PI * 2);
+                ctx.arc(cx + 50, cy + 2, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+                ctx.beginPath();
+                ctx.arc(cx + 4, cy - 2, 16, 0, Math.PI * 2);
+                ctx.arc(cx + 24, cy - 9, 22, 0, Math.PI * 2);
+                ctx.arc(cx + 44, cy - 2, 14, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Banjaran Bukit Jauh (Kabus Atmosfera Ungu-Biru)
+            ctx.fillStyle = '#312e81';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY);
+            for (let x = 0; x <= w; x += 24) {
+                const hy = horizonY - 36 - Math.sin(x * 0.0055 + 0.8) * 24 - Math.cos(x * 0.0025) * 16;
+                ctx.lineTo(x, hy);
+            }
+            ctx.lineTo(w, horizonY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Bukit Tengah
+            ctx.fillStyle = '#1e3a5f';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY);
+            for (let x = 0; x <= w; x += 24) {
+                const hy = horizonY - 18 - Math.sin(x * 0.008) * 16 - Math.cos(x * 0.004) * 10;
+                ctx.lineTo(x, hy);
+            }
+            ctx.lineTo(w, horizonY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Siluet Kubah & Menara Masjid Bercahaya Atmosfera
+            ctx.save();
+            const domeCenters = [0.16, 0.34, 0.5, 0.66, 0.84];
+            domeCenters.forEach((cx, i) => {
+                const x = w * cx;
+                const r = i === 2 ? 44 : 27;
+                const dGrad = ctx.createLinearGradient(x - r, horizonY - r, x + r, horizonY);
+                dGrad.addColorStop(0, '#475569');
+                dGrad.addColorStop(1, '#0f172a');
+                ctx.fillStyle = dGrad;
+                ctx.beginPath();
+                ctx.arc(x, horizonY, r, Math.PI, 0);
+                ctx.fill();
+                // Puncak emas bercahaya
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 10;
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x, horizonY - r);
+                ctx.lineTo(x, horizonY - r - 12);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                if (i % 2 === 0) {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(x - r - 12, horizonY - 68, 10, 68);
+                    ctx.beginPath();
+                    ctx.moveTo(x - r - 15, horizonY - 68);
+                    ctx.lineTo(x - r - 7, horizonY - 90);
+                    ctx.lineTo(x - r + 1, horizonY - 68);
+                    ctx.fill();
+                }
+            });
+            ctx.restore();
+
+            // Kabus Magis Lembut di Garisan Ufuk
+            const hazeGrad = ctx.createLinearGradient(0, horizonY - 28, 0, horizonY + 38);
+            hazeGrad.addColorStop(0, 'rgba(254, 243, 199, 0)');
+            hazeGrad.addColorStop(0.5, 'rgba(233, 213, 255, 0.42)');
+            hazeGrad.addColorStop(1, 'rgba(254, 243, 199, 0)');
+            ctx.fillStyle = hazeGrad;
+            ctx.fillRect(0, horizonY - 28, w, 66);
+
+            // Padang Rumput Fantasi Emerald-Teal dengan Kedalaman Warna
+            const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+            groundGrad.addColorStop(0, '#34d399');
+            groundGrad.addColorStop(0.24, '#059669');
+            groundGrad.addColorStop(0.65, '#065f46');
+            groundGrad.addColorStop(1, '#022c22');
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, horizonY, w, h - horizonY);
+
+            // Laluan 3 Lorong Batu Turap / Kristal Perspektif 3D
+            const roadTopW = Math.min(w * 0.12, 95);
+            const roadBotW = Math.min(w * 0.82, 620);
+
+            const roadGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+            roadGrad.addColorStop(0, '#a5b4fc');
+            roadGrad.addColorStop(0.3, '#475569');
+            roadGrad.addColorStop(0.75, '#1e293b');
+            roadGrad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = roadGrad;
+            ctx.beginPath();
+            ctx.moveTo(w / 2 - roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 + roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 + roadBotW / 2, h);
+            ctx.lineTo(w / 2 - roadBotW / 2, h);
+            ctx.closePath();
+            ctx.fill();
+
+            // Pantulan Cahaya Aurora & Matahari pada Permukaan Jalan
+            const sheenGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+            sheenGrad.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+            sheenGrad.addColorStop(0.35, 'rgba(192, 132, 252, 0.16)');
+            sheenGrad.addColorStop(0.7, 'rgba(56, 189, 248, 0.08)');
+            sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = sheenGrad;
+            ctx.fill();
+
+            // Jalur Batu / Turapan Melintang Perspektif
+            const tileOffset = (timeSec * currentSpeed * 6) % 1;
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 14; i++) {
+                const z = (i + tileOffset) / 14;
+                const pL = project(-1.5, z);
+                const pR = project(1.5, z);
+                ctx.beginPath();
+                ctx.moveTo(pL.x, pL.y);
+                ctx.lineTo(pR.x, pR.y);
+                ctx.stroke();
+            }
+
+            // Garis Tepi Emas Bercahaya (Neon-Gold Kerb)
+            ctx.save();
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 12;
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(w / 2 - roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 - roadBotW / 2, h);
+            ctx.moveTo(w / 2 + roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 + roadBotW / 2, h);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(w / 2 - roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 - roadBotW / 2, h);
+            ctx.moveTo(w / 2 + roadTopW / 2, horizonY);
+            ctx.lineTo(w / 2 + roadBotW / 2, h);
+            ctx.stroke();
+            ctx.restore();
+
+            // Gaya Subway Surfers: Rel Besi Berkembar & Sleeper di Setiap Lorong
+            const railOffset = (timeSec * currentSpeed * 7.5) % 1;
+            for (let i = 0; i < 18; i++) {
+                const z = (i + railOffset) / 18;
+                const pL = project(-1.5, z);
+                const pR = project(1.5, z);
+                ctx.strokeStyle = `rgba(15, 23, 42, ${0.22 + z * 0.45})`;
+                ctx.lineWidth = Math.max(1.5, 5.5 * z);
+                ctx.beginPath();
+                ctx.moveTo(pL.x, pL.y);
+                ctx.lineTo(pR.x, pR.y);
+                ctx.stroke();
+            }
+
+            [-1, 0, 1].forEach(lane => {
+                [-0.22, 0.22].forEach(offset => {
+                    const pTop = project(lane + offset, 0.01);
+                    const pBot = project(lane + offset, 1.0);
+                    ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(pTop.x, pTop.y);
+                    ctx.lineTo(pBot.x, pBot.y);
+                    ctx.stroke();
+                });
+            });
+
+            // Tiang Gantri / Gerbang Atas Laluan (Subway Surfers Signature)
+            const gantryZ = ((timeSec * currentSpeed * 0.55) % 1);
+            const gPos = project(0, gantryZ);
+            const gLeft = project(-1.68, gantryZ);
+            const gRight = project(1.68, gantryZ);
+            const gH = 155 * gPos.scale;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.lineWidth = Math.max(2, 9 * gPos.scale);
+            ctx.beginPath();
+            ctx.moveTo(gLeft.x, gLeft.y);
+            ctx.lineTo(gLeft.x, gLeft.y - gH);
+            ctx.lineTo(gRight.x, gRight.y - gH);
+            ctx.lineTo(gRight.x, gRight.y);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+            ctx.lineWidth = Math.max(1, 3 * gPos.scale);
+            ctx.beginPath();
+            ctx.moveTo(gLeft.x, gLeft.y - gH * 0.92);
+            ctx.lineTo(gRight.x, gRight.y - gH * 0.92);
+            ctx.stroke();
+            ctx.restore();
+
+            // Speed Lines Halus di Tepi Skrin (Rasa Larian Pantas 4K)
+            const edgeGradL = ctx.createLinearGradient(0, 0, w * 0.14, 0);
+            edgeGradL.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+            edgeGradL.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = edgeGradL;
+            ctx.fillRect(0, 0, w * 0.14, h);
+
+            const edgeGradR = ctx.createLinearGradient(w, 0, w * 0.86, 0);
+            edgeGradR.addColorStop(0, 'rgba(250, 204, 21, 0.18)');
+            edgeGradR.addColorStop(1, 'rgba(250, 204, 21, 0)');
+            ctx.fillStyle = edgeGradR;
+            ctx.fillRect(w * 0.86, 0, w * 0.14, h);
+
+            // Pembahagi Lorong Bergerak
+            ctx.strokeStyle = 'rgba(224, 242, 254, 0.82)';
+            ctx.lineWidth = 2.5;
+            const dashOffset = (timeSec * currentSpeed * 6) % 1;
+            for (let i = 0; i < 8; i++) {
+                const z1 = (i + dashOffset) / 8;
+                const z2 = Math.min(1, z1 + 0.055);
+                [-0.5, 0.5].forEach(div => {
+                    const p1 = project(div, z1);
+                    const p2 = project(div, z2);
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                });
+            }
+
+            // Kelip-kelip & Zarah Magis (Emas & Cyan) Terapung
+            ambientBokeh.forEach((b, idx) => {
+                const bx = ((b.x + timeSec * b.drift) % 1 + 1) % 1 * w;
+                const by = ((b.y - timeSec * b.speed) % 0.72 + 0.72) % 0.72 * h;
+                ctx.fillStyle = idx % 2 === 0
+                    ? `rgba(254, 240, 138, ${b.alpha})`
+                    : `rgba(103, 232, 249, ${b.alpha})`;
+                ctx.beginPath();
+                ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawEntity(ent, timeSec) {
+            if (ent.z < 0.01) return;
+            const pos = project(ent.lane, ent.z);
+            const s = pos.scale;
+            ctx.save();
+            ctx.translate(pos.x, pos.y);
+
+            if (ent.type === 'coin') {
+                const bob = Math.sin(timeSec * 6 + ent.z * 10) * 6 * s;
+                ctx.shadowColor = '#facc15';
+                ctx.shadowBlur = 12 * s;
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(0, -28 * s + bob, 16 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 3 * s;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#78350f';
+                ctx.font = `bold ${Math.max(8, 14 * s)}px Fredoka`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', 0, -28 * s + bob);
+            } else if (ent.type === 'orb') {
+                const bob = Math.sin(timeSec * 5) * 10 * s;
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 22 * s;
+                const grad = ctx.createRadialGradient(-5 * s, -38 * s + bob, 3 * s, 0, -34 * s + bob, 22 * s);
+                grad.addColorStop(0, '#e0f2fe');
+                grad.addColorStop(0.5, '#0ea5e9');
+                grad.addColorStop(1, '#4f46e5');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, -34 * s + bob, 22 * s, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fff';
+                ctx.font = `bold ${Math.max(10, 20 * s)}px Fredoka`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', 0, -34 * s + bob);
+            } else if (ent.type === 'wall') {
+                const w = 88 * s;
+                const h = 88 * s;
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fillRect(-w / 2, -6 * s, w, 12 * s);
+                ctx.fillStyle = '#b91c1c';
+                ctx.beginPath();
+                ctx.roundRect(-w / 2, -h, w, h, 8 * s);
+                ctx.fill();
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 3 * s;
+                ctx.stroke();
+                ctx.fillStyle = '#fef08a';
+                ctx.font = `bold ${Math.max(8, 12 * s)}px Inter`;
+                ctx.textAlign = 'center';
+                ctx.fillText('TEMBOK', 0, -h / 2);
+            } else if (ent.type === 'barrel') {
+                const w = 72 * s;
+                const h = 44 * s;
+                ctx.fillStyle = '#92400e';
+                ctx.beginPath();
+                ctx.roundRect(-w / 2, -h, w, h, 10 * s);
+                ctx.fill();
+                ctx.strokeStyle = '#fde68a';
+                ctx.lineWidth = 3 * s;
+                ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.font = `bold ${Math.max(8, 11 * s)}px Inter`;
+                ctx.textAlign = 'center';
+                ctx.fillText('LOMPAT', 0, -h / 2);
+            } else if (ent.type === 'barrier') {
+                const w = 92 * s;
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-w / 2, -92 * s, 8 * s, 92 * s);
+                ctx.fillRect(w / 2 - 8 * s, -92 * s, 8 * s, 92 * s);
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.roundRect(-w / 2, -88 * s, w, 34 * s, 6 * s);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.font = `bold ${Math.max(8, 11 * s)}px Inter`;
+                ctx.textAlign = 'center';
+                ctx.fillText('GULING', 0, -68 * s);
+            }
+
+            ctx.restore();
+        }
+
+        function drawPlayer() {
+            const p = project(player.x, 0.90);
+            const s = p.scale;
+            ctx.save();
+            ctx.translate(p.x, p.y - player.y * s * 0.55);
+
+            // Bayang-bayang pemain
+            ctx.save();
+            ctx.translate(0, player.y * s * 0.55);
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, 6 * s, 28 * s, 10 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+
+            const duckScale = player.isDucking ? 0.6 : 1;
+            ctx.scale(1, duckScale);
+
+            const bob = player.isJumping ? 0 : Math.abs(Math.sin(player.runCycle * 10)) * 7 * s;
+            // Badan / Jubah
+            ctx.fillStyle = selectedChar.robe;
+            ctx.beginPath();
+            ctx.roundRect(-22 * s, -62 * s - bob, 44 * s, 50 * s, 14 * s);
+            ctx.fill();
+            ctx.strokeStyle = selectedChar.accent;
+            ctx.lineWidth = 2.5 * s;
+            ctx.stroke();
+
+            // Papan Hoverboard Bercahaya ala Subway Surfers
+            ctx.save();
+            ctx.shadowColor = selectedChar.color;
+            ctx.shadowBlur = 16 * s;
+            const boardGrad = ctx.createLinearGradient(-34 * s, 0, 34 * s, 0);
+            boardGrad.addColorStop(0, '#0f172a');
+            boardGrad.addColorStop(0.5, selectedChar.color);
+            boardGrad.addColorStop(1, '#fef08a');
+            ctx.fillStyle = boardGrad;
+            ctx.beginPath();
+            ctx.roundRect(-34 * s, -12 * s - bob * 0.35, 68 * s, 12 * s, 6 * s);
+            ctx.fill();
+            ctx.restore();
+
+            // Kepala
+            ctx.fillStyle = '#fdba74';
+            ctx.beginPath();
+            ctx.arc(0, -78 * s - bob, 20 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Kopiah / Tudung
+            ctx.fillStyle = selectedChar.hat;
+            ctx.beginPath();
+            ctx.arc(0, -84 * s - bob, 20 * s, Math.PI, 0);
+            ctx.fill();
+
+            // Mata
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(-7 * s, -78 * s - bob, 3 * s, 0, Math.PI * 2);
+            ctx.arc(7 * s, -78 * s - bob, 3 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function spawnParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 180,
+                    vy: (Math.random() - 0.8) * 180,
+                    life: 0.45,
+                    color
+                });
+            }
+        }
+
+        function gameLoop(now) {
+            if (gameState !== 'playing') return;
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            const timeSec = now / 1000;
+
+            // Kemas kini larian & kelajuan
+            distance += dt * currentSpeed * 10;
+            score += dt * 12;
+            player.runCycle += dt * (currentSpeed * 2.6);
+            player.x += (player.targetLane - player.x) * Math.min(1, dt * 12);
+
+            if (player.isJumping) {
+                player.y += player.vy * dt;
+                player.vy -= 1400 * dt;
+                if (player.y <= 0) {
+                    player.y = 0;
+                    player.vy = 0;
+                    player.isJumping = false;
+                }
+            }
+            if (player.isDucking) {
+                player.duckTimer -= dt;
+                if (player.duckTimer <= 0) player.isDucking = false;
+            }
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+            // Penjanaan halangan & bebola kuiz
+            spawnTimer -= dt;
+            if (spawnTimer <= 0) {
+                spawnWave();
+                spawnTimer = Math.max(1.3, 2.3 - currentSpeed * 1.4);
+            }
+            orbSpawnTimer -= dt;
+            if (orbSpawnTimer <= 0) {
+                spawnQuizOrb();
+                orbSpawnTimer = 7 + Math.random() * 4;
+            }
+
+            // Kemas kini pemandangan
+            sceneryProps.forEach(p => { p.z += currentSpeed * dt * 0.85; });
+            sceneryProps = sceneryProps.filter(p => p.z < 1.08);
+            if (sceneryProps.length < 18 && Math.random() < 0.25) {
+                spawnSceneryRow(0.01);
+            }
+
+            // Kemas kini entiti & perlanggaran
+            for (let i = entities.length - 1; i >= 0; i--) {
+                const ent = entities[i];
+                ent.z += currentSpeed * dt * 0.85;
+
+                if (ent.z > 0.84 && ent.z < 0.95 && Math.abs(ent.lane - player.x) < 0.45) {
+                    if (ent.type === 'coin') {
+                        coins++;
+                        score += 25;
+                        sfxCoin();
+                        const cp = project(ent.lane, ent.z);
+                        spawnParticles(cp.x, cp.y - 25, '#fde047', 8);
+                        entities.splice(i, 1);
+                        continue;
+                    } else if (ent.type === 'orb') {
+                        entities.splice(i, 1);
+                        triggerQuiz();
+                        return;
+                    } else if (player.invulnTimer <= 0) {
+                        const hitBarrel = ent.type === 'barrel' && player.y < 38;
+                        const hitBarrier = ent.type === 'barrier' && !player.isDucking;
+                        const hitWall = ent.type === 'wall';
+                        if (hitWall || hitBarrel || hitBarrier) {
+                            lives--;
+                            player.invulnTimer = 1.6;
+                            sfxHit();
+                            document.body.classList.add('screen-shake');
+                            setTimeout(() => document.body.classList.remove('screen-shake'), 350);
+                            entities.splice(i, 1);
+                            if (lives <= 0) {
+                                endGame(false);
+                                return;
+                            }
+                            continue;
+                        }
+                    }
+                }
+                if (ent.z > 1.08) entities.splice(i, 1);
+            }
+
+            // Lukis adegan
+            ctx.clearRect(0, 0, viewW, viewH);
+            drawBackground(timeSec);
+
+            sceneryProps.sort((a, b) => a.z - b.z).forEach(p => drawSceneryProp(p, timeSec));
+            entities.sort((a, b) => a.z - b.z).forEach(e => drawEntity(e, timeSec));
+            drawPlayer();
+
+            // Lukis partikel
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = Math.max(0, pt.life * 2);
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            updateHUD();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // Inisialisasi Menu Utama
+        renderCharacterGrid();
+        updateHighScoreUI();
+
+        // Pastikan semua pengendali butang inline boleh dicapai secara global
+        window.startGame = startGame;
+        window.selectDifficulty = selectDifficulty;
+        window.backToMenu = backToMenu;
+        window.triggerQuiz = triggerQuiz;
+        window.closeQuizAndResume = closeQuizAndResume;
+        window.toggleMute = toggleMute;
+        window.handleAction = handleAction;
+    </script>
+</body>
+</html>
